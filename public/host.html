@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Host – Rivals NYE Quiz</title><link rel="stylesheet" href="/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script></head>
+<body><div class="wrap wide"><h1>Rivals · Host</h1><div id="app"></div></div>
+<script>
+let pin=sessionStorage.getItem('hostPin')||'',st=null;const app=document.querySelector('#app');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const joinUrl=location.origin+'/';
+async function host(op){const r=await fetch('/api/host',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin,op})});const j=await r.json();if(!r.ok){alert(j.error);if(r.status===401){pin='';sessionStorage.removeItem('hostPin');}}else{lastKey='';refresh()}}
+function avs(p){return `<div class="avs">${p.map(x=>`<div class="av"><img src="/api/photo?id=${x.id}">${esc(x.name)}</div>`).join('')}</div>`}
+let lastKey='';
+function render(){
+  if(!pin){app.innerHTML=`<div class="card" style="max-width:360px"><h2>Host PIN</h2><input type="password" id="p" placeholder="PIN"><button id="ok">Enter</button></div>`;document.querySelector('#ok').onclick=()=>{pin=document.querySelector('#p').value;sessionStorage.setItem('hostPin',pin);lastKey='';render()};return}
+  const warn=st.persistent?'':`<div class="warn">⚠ No database connected – data is held in memory only (fine for local testing, will not work reliably on Vercel).</div>`;
+  const key=JSON.stringify([st.phase,st.q,st.players.map(p=>p.id),st.answered,st.revealed]);if(key===lastKey)return;lastKey=key;
+  let h=warn;
+  if(st.phase==='lobby'){h+=`<div class="card" style="display:flex;gap:24px;flex-wrap:wrap;align-items:center"><div id="qr" style="background:#fff;padding:12px;border-radius:12px"></div><div><h2>Scan to join</h2><div class="big">${joinUrl.replace(/^https?:\/\//,'')}</div><div class="muted">Phones: scan, enter name, take a selfie.</div></div></div>
+   <div class="card"><h2>Players (${st.players.length})</h2>${st.players.length?avs(st.players):'<div class="muted">Nobody yet…</div>'}<button id="start" ${st.players.length?'':'disabled'}>Start quiz →</button></div>`}
+  else if(st.phase==='question'){const q=st.question,last=st.q===st.total-1;
+   h+=`<div class="card"><div class="muted">Question ${st.q+1} of ${st.total} · ${st.answered}/${st.players.length} answered</div><div class="big" style="margin:10px 0">${esc(q.text)}</div>${q.options.map((o,i)=>`<div class="card" style="margin:6px 0;padding:12px">${'ABCD'[i]}. ${esc(o)}</div>`).join('')}
+   <button id="${last?'fin':'next'}">${last?'Finish & reveal results':'Next question →'}</button></div><div class="card"><div class="muted">Answers stay hidden until the end.</div></div>`}
+  else{const R=st.results;h+=`<div class="card"><h2>Final results</h2>${R.players.map(p=>`<div class="row"><img src="/api/photo?id=${p.id}">${esc(p.name)}<span class="muted">${p.picks.map((x,i)=>x===R.questions[i].correct?'✓':'✗').join(' ')}</span><b>${p.score}/${st.total}</b></div>`).join('')}</div>
+   <div class="card"><h2>Correct answers</h2>${R.questions.map((q,i)=>`<div style="margin:6px 0">${i+1}. ${esc(q.text)} → <b>${esc(q.options[q.correct])}</b></div>`).join('')}</div>`}
+  h+=`<button class="alt" id="reset" style="max-width:240px">Reset everything</button>`;
+  app.innerHTML=h;
+  if(document.querySelector('#qr')&&window.QRCode)new QRCode(document.querySelector('#qr'),{text:joinUrl,width:200,height:200});
+  const on=(i,f)=>{const e=document.querySelector('#'+i);if(e)e.onclick=f};
+  on('start',()=>host('start'));on('next',()=>host('next'));on('fin',()=>host('finish'));on('reset',()=>{if(confirm('Delete all players and answers?'))host('reset')});
+}
+async function refresh(){try{const r=await fetch('/api/state');st=await r.json();render()}catch(e){}}
+refresh();setInterval(refresh,1500);
+</script></head>
+<body><div class="wrap wide"><h1>Rivals · Host</h1><div id="app"></div></div>
+<script>
+let pin=sessionStorage.getItem('hostPin')||'',st=null;const app=document.querySelector('#app');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const joinUrl=location.origin+'/';
+async function host(op){const r=await fetch('/api/host',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin,op})});const j=await r.json();if(!r.ok){alert(j.error);if(r.status===401){pin='';sessionStorage.removeItem('hostPin');}}else{lastKey='';refresh()}}
+function avs(p){return `<div class="avs">${p.map(x=>`<div class="av"><img src="/api/photo?id=${x.id}">${esc(x.name)}</div>`).join('')}</div>`}
+let lastKey='';
+function render(){
+  if(!pin){app.innerHTML=`<div class="card" style="max-width:360px"><h2>Host PIN</h2><input type="password" id="p" placeholder="PIN"><button id="ok">Enter</button></div>`;document.querySelector('#ok').onclick=()=>{pin=document.querySelector('#p').value;sessionStorage.setItem('hostPin',pin);lastKey='';render()};return}
+  const warn=st.persistent?'':`<div class="warn">⚠ No database connected – data is held in memory only (fine for local testing, will not work reliably on Vercel).</div>`;
+  const key=JSON.stringify([st.phase,st.q,st.players.map(p=>p.id),st.answered,st.revealed]);if(key===lastKey)return;lastKey=key;
+  let h=warn;
+  if(st.phase==='lobby'){h+=`<div class="card" style="display:flex;gap:24px;flex-wrap:wrap;align-items:center"><div id="qr" style="background:#fff;padding:12px;border-radius:12px"></div><div><h2>Scan to join</h2><div class="big">${joinUrl.replace(/^https?:\/\//,'')}</div><div class="muted">Phones: scan, enter name, take a selfie.</div></div></div>
+   <div class="card"><h2>Players (${st.players.length})</h2>${st.players.length?avs(st.players):'<div class="muted">Nobody yet…</div>'}<button id="start" ${st.players.length?'':'disabled'}>Start quiz →</button></div>`}
+  else if(st.phase==='question'){const q=st.question,last=st.q===st.total-1;
+   h+=`<div class="card"><div class="muted">Question ${st.q+1} of ${st.total} · ${st.answered}/${st.players.length} answered</div><div class="big" style="margin:10px 0">${esc(q.text)}</div>${q.options.map((o,i)=>`<div class="card" style="margin:6px 0;padding:12px">${'ABCD'[i]}. ${esc(o)}</div>`).join('')}
+   <button id="${last?'fin':'next'}">${last?'Finish & reveal results':'Next question →'}</button></div><div class="card"><div class="muted">Answers stay hidden until the end.</div></div>`}
+  else{const R=st.results;h+=`<div class="card"><h2>Final results</h2>${R.players.map(p=>`<div class="row"><img src="/api/photo?id=${p.id}">${esc(p.name)}<span class="muted">${p.picks.map((x,i)=>x===R.questions[i].correct?'✓':'✗').join(' ')}</span><b>${p.score}/${st.total}</b></div>`).join('')}</div>
+   <div class="card"><h2>Correct answers</h2>${R.questions.map((q,i)=>`<div style="margin:6px 0">${i+1}. ${esc(q.text)} → <b>${esc(q.options[q.correct])}</b></div>`).join('')}</div>`}
+  h+=`<button class="alt" id="reset" style="max-width:240px">Reset everything</button>`;
+  app.innerHTML=h;
+  if(document.querySelector('#qr')&&window.QRCode)new QRCode(document.querySelector('#qr'),{text:joinUrl,width:200,height:200});
+  const on=(i,f)=>{const e=document.querySelector('#'+i);if(e)e.onclick=f};
+  on('start',()=>host('start'));on('next',()=>host('next'));on('fin',()=>host('finish'));on('reset',()=>{if(confirm('Delete all players and answers?'))host('reset')});
+}
+async function tick(){try{const r=await fetch('/api/state');st=await r.json();render()}catch(e){}setTimeout(tick,1500)}
+(function(){let started=false;const t=tick;window.tick=()=>{};})();
+fetch('/api/state').then(r=>r.json()).then(s=>{st=s;render();setTimeout(tick,1500)});
+</script></body></html>

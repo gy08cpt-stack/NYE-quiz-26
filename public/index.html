@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rivals NYE Quiz</title><link rel="stylesheet" href="/style.css"></head>
+<body><div class="wrap"><h1>Rivals</h1><div class="muted" style="margin-bottom:6px">New Year's Eve Quiz · Corinium vs Venturer</div><div id="app"></div></div>
+<script>
+const $=s=>document.querySelector(s), app=$('#app'); let id=localStorage.getItem('quizId'), photo=null, st=null, busy=false;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const api=(a,o)=>fetch('/api/'+a,o).then(r=>r.json().then(j=>({ok:r.ok,...j})));
+function joinView(msg){
+  app.innerHTML=`<div class="card"><h2>Join the quiz</h2>
+   <input type="text" id="nm" maxlength="24" placeholder="Your name" autocomplete="off">
+   <img id="pv" class="preview" style="display:none"><label class="btn alt" style="margin-top:12px">📸 ${photo?'Retake selfie':'Take a selfie'}<input type="file" id="ph" accept="image/*" capture="user" hidden></label>
+   <button id="go">Join</button><div class="muted" id="msg" style="margin-top:10px">${msg||''}</div></div>`;
+  if(photo){$('#pv').src=photo;$('#pv').style.display='block'}
+  $('#ph').onchange=async e=>{const f=e.target.files[0];if(!f)return;photo=await shrink(f);const n=$('#nm').value;joinView();$('#nm').value=n};
+  $('#go').onclick=async()=>{const name=$('#nm').value.trim();if(!name)return $('#msg').textContent='Please enter your name';if(!photo)return $('#msg').textContent='Please take a selfie';
+    $('#go').disabled=true;const r=await api('join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,photo})});
+    if(!r.ok){$('#go').disabled=false;return $('#msg').textContent=r.error||'Could not join'}
+    id=r.id;localStorage.setItem('quizId',id);poll()}}
+function shrink(file){return new Promise(res=>{const img=new Image();img.onload=()=>{const s=240,c=document.createElement('canvas');c.width=c.height=s;const m=Math.min(img.width,img.height),x=(img.width-m)/2,y=(img.height-m)/2;c.getContext('2d').drawImage(img,x,y,m,m,0,0,s,s);res(c.toDataURL('image/jpeg',.72))};img.src=URL.createObjectURL(file)})}
+function avs(p){return `<div class="avs">${p.map(x=>`<div class="av"><img src="/api/photo?id=${x.id}">${esc(x.name)}</div>`).join('')}</div>`}
+function render(){
+  if(!st.knownMe){localStorage.removeItem('quizId');id=null;if(!$('#nm'))joinView(st.phase==='lobby'?'':'The quiz has already started – ask the host.');return}
+  const me=st.me;const key=JSON.stringify([st.phase,st.q,me.choice,st.players.length,st.revealed,st.results&&st.results.players.length]);if(key===render.k&&document.querySelector('.card'))return;render.k=key;
+  if(st.phase==='lobby'){app.innerHTML=`<div class="card" style="text-align:center"><div class="me"><img src="/api/photo?id=${me.id}"></div><h2>You're in, ${esc(me.name)}!</h2><div class="muted">Waiting for the host to start…</div></div><div class="card"><h2>Players (${st.players.length})</h2>${avs(st.players)}</div>`;return}
+  if(st.phase==='question'){const q=st.question,done=me.choice!==null;
+    app.innerHTML=`<div class="card"><div class="muted">Question ${st.q+1} of ${st.total}</div><div class="big" style="margin:8px 0 12px">${esc(q.text)}</div>
+     ${q.options.map((o,i)=>`<button class="opt ${me.choice===i?'sel':''}" data-i="${i}" ${done?'disabled':''}>${'ABCD'[i]}. ${esc(o)}</button>`).join('')}
+     <div class="muted" style="margin-top:12px">${done?'🔒 Answer locked in. Waiting for the host… (results at the end)':'Pick one – you can’t change it.'}</div></div>`;
+    document.querySelectorAll('.opt').forEach(b=>b.onclick=async()=>{if(busy)return;busy=true;await api('answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,q:st.q,choice:+b.dataset.i})});busy=false;poll(true)});return}
+  if(st.phase==='final'&&st.results){const R=st.results,mine=R.players.find(p=>p.id===id);
+    app.innerHTML=`<div class="card" style="text-align:center"><h2>You scored ${mine?mine.score:0} / ${st.total}</h2></div>
+     ${R.questions.map((q,i)=>{const pk=mine?mine.picks[i]:null;return `<div class="card"><div class="muted">Question ${i+1}</div><div style="font-weight:600;margin:6px 0">${esc(q.text)}</div>
+      <div class="${pk===q.correct?'ok':'bad'}" style="padding:8px;border-radius:10px;border:2px solid">Your answer: ${pk===null?'<i>no answer</i>':esc(q.options[pk])} ${pk===q.correct?'✓':'✗'}</div>${pk!==q.correct?`<div class="muted" style="margin-top:6px">Correct: <b>${esc(q.options[q.correct])}</b></div>`:''}</div>`}).join('')}
+     <div class="card"><h2>Leaderboard</h2>${R.players.map(p=>`<div class="row"><img src="/api/photo?id=${p.id}">${esc(p.name)}<b>${p.score}</b></div>`).join('')}</div>`}}
+async function poll(once){try{const r=await api('state'+(id?'?id='+id:''));if(r.ok){st=r;if(!id){if(!$('#nm'))joinView(st.phase==='lobby'?'':'The quiz has already started – ask the host.')}else render()}}catch(e){}
+  if(!once)clearTimeout(poll.t),poll.t=setTimeout(poll,1500)}
+if(id)poll();else{poll();}
+</script></body></html>
