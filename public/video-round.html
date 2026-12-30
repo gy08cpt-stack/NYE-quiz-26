@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video Round – Rivals NYE Quiz</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#12061f;color:#fff;font-family:Arial,Helvetica,sans-serif;text-align:center;min-height:100vh}
+.wrap{max-width:1100px;margin:0 auto;padding:20px}
+h1{font-size:clamp(28px,4vw,48px);margin:6px 0;letter-spacing:2px;text-transform:uppercase;color:#f2c14e}
+.sub{color:#c9b8e8;font-size:clamp(16px,2vw,24px);margin-bottom:14px}
+#stage{position:relative;width:100%;aspect-ratio:16/9;background:#000;border:3px solid #a566ff;border-radius:12px;overflow:hidden}
+#player,#player iframe{position:absolute;inset:0;width:100%;height:100%}
+#cover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000;font-size:clamp(20px,3vw,40px);color:#f2c14e;z-index:2;pointer-events:none}
+#cover.hide{display:none}
+.row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:16px 0}
+button{font-size:clamp(16px,2vw,24px);padding:12px 24px;border:0;border-radius:10px;background:#a566ff;color:#fff;cursor:pointer;font-weight:bold}
+button.g{background:#f2c14e;color:#222}
+button.s{background:#3a2a55}
+button:disabled{opacity:.4;cursor:default}
+#msg{color:#ff9a9a;min-height:24px;font-size:18px}
+#ans{font-size:clamp(20px,3vw,36px);color:#f2c14e;min-height:44px;margin-top:8px}
+.warn{background:#5a1d1d;padding:10px;border-radius:8px;margin-bottom:12px;display:none}
+</style></head><body><div class="wrap">
+<div class="warn" id="warn">This page must be opened from the web (https://…vercel.app), not from a file on your computer, or YouTube shows error 153.</div>
+<h1>Video Round</h1>
+<div class="sub" id="sub"></div>
+<div id="stage"><div id="player"></div><div id="cover">Press ▶ Play clip</div></div>
+<div id="msg"></div>
+<div class="row">
+ <button class="s" id="prev">◀ Previous</button>
+ <button id="play">▶ Play clip</button>
+ <button class="g" id="reveal">Show answer</button>
+ <button class="s" id="next">Next ▶</button>
+</div>
+<div id="ans"></div>
+</div>
+<script>
+/* EDIT THIS LIST: id = the part after v= in the YouTube link; start/end in seconds */
+const CLIPS=[
+ {id:'Y4drNFXd6dw', start:0, end:7, title:'Clip 1', answer:'(add the answer here)'}
+ // {id:'XXXXXXXXXXX', start:30, end:40, title:'Clip 2', answer:'…'},
+];
+let i=0, player=null, timer=null, ready=false;
+const $=s=>document.querySelector(s);
+if(location.protocol==='file:') $('#warn').style.display='block';
+function show(){
+  const c=CLIPS[i];
+  $('#sub').textContent=c.title+'  ·  '+(i+1)+' of '+CLIPS.length+'  ·  plays '+(c.end-c.start)+' seconds';
+  $('#ans').textContent=''; $('#msg').textContent='';
+  $('#cover').classList.remove('hide'); $('#cover').textContent='Press ▶ Play clip';
+  $('#prev').disabled=i===0; $('#next').disabled=i===CLIPS.length-1;
+  clearInterval(timer);
+  if(ready){ try{player.cueVideoById({videoId:c.id,startSeconds:c.start,endSeconds:c.end});}catch(e){} }
+}
+function stopClip(){
+  clearInterval(timer);
+  try{player.pauseVideo();}catch(e){}
+  $('#cover').textContent='Clip finished – replay or show the answer'; $('#cover').classList.remove('hide');
+}
+function play(){
+  if(!ready) return;
+  const c=CLIPS[i]; $('#msg').textContent='';
+  $('#cover').classList.add('hide');
+  player.loadVideoById({videoId:c.id,startSeconds:c.start,endSeconds:c.end});
+  clearInterval(timer);
+  timer=setInterval(()=>{ try{ if(player.getCurrentTime()>=c.end-0.05) stopClip(); }catch(e){} },100);
+}
+window.onYouTubeIframeAPIReady=function(){
+  player=new YT.Player('player',{
+    videoId:CLIPS[0].id,
+    playerVars:{controls:0,disablekb:1,modestbranding:1,rel:0,playsinline:1,origin:location.origin},
+    events:{
+      onReady:()=>{ready=true;show();},
+      onStateChange:e=>{ if(e.data===0) stopClip(); },
+      onError:e=>{ $('#msg').textContent='YouTube error '+e.data+(e.data===153?' – open this page over https (the Vercel URL).':e.data===101||e.data===150?' – the owner blocks embedding; pick another video.':''); }
+    }});
+};
+$('#play').onclick=play;
+$('#reveal').onclick=()=>{ $('#ans').textContent=CLIPS[i].answer; };
+$('#prev').onclick=()=>{ if(i>0){i--;show();} };
+$('#next').onclick=()=>{ if(i<CLIPS.length-1){i++;show();} };
+const t=document.createElement('script'); t.src='https://www.youtube.com/iframe_api'; document.head.appendChild(t);
+</script></body></html>
